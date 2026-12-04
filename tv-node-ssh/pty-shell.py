@@ -97,6 +97,9 @@ unlock_at = 0.0
 pending_input_buffer = []
 IMPATIENT_RELEASE_DELAY = 0.1
 GATE_HARD_CAP = 30.0
+GATE_OUTPUT_QUIET = 3.0
+GATE_OUTPUT_GRACE = 1.0
+pending_real_output_at = 0.0
 GATE_NO_ACTIVITY_CAP = 2.0
 LATE_OUTPUT_QUIET = 0.4
 late_output_at = 0.0
@@ -180,9 +183,9 @@ while True:
         active_pending = pending_processes & current_processes
         now = time.time()
         external_pending = pending_prompt.startswith(EXTERNAL_PROMPT_MARKER)
-        # A still-running process always keeps the prompt held (silent
-        # startup phases must not look like completion); only the hard cap,
-        # a keystroke or Ctrl-C overrides that.
+        # A still-running process keeps the prompt held (silent startup phases
+        # must not look like completion), until output has been seen and then
+        # goes quiet for GATE_OUTPUT_QUIET, the hard cap, a keystroke or Ctrl-C.
         if external_pending:
             release_pending = (
                 (not active_pending and
@@ -191,6 +194,8 @@ while True:
                  now - last_pending_output >= 0.3) or
                 (not pending_had_processes and pending_output_seen and
                  now - last_pending_output >= 0.5) or
+                (pending_real_output_at and
+                 now - pending_real_output_at >= GATE_OUTPUT_QUIET) or
                 (not pending_had_processes and
                  not pending_pre_output and
                  now - pending_started >= GATE_NO_ACTIVITY_CAP) or
@@ -199,6 +204,8 @@ while True:
         else:
             release_pending = (
                 (not active_pending and now - pending_started >= 0.1) or
+                (pending_real_output_at and
+                 now - pending_real_output_at >= GATE_OUTPUT_QUIET) or
                 now - pending_started >= GATE_HARD_CAP
             )
         if release_pending:
@@ -215,8 +222,10 @@ while True:
     read_fds = [master]
     if stdin_open:
         read_fds.append(stdin_fd)
+    # Never block indefinitely: leftover children can keep the PTY open after
+    # the shell exits, so the loop must poll for the shell's exit itself.
     select_timeout = 0.25 if pending_prompt is not None else (
-        0.1 if unlock_at or late_output_at else None
+        0.1 if unlock_at or late_output_at else 0.2
     )
     try:
         readable, _, _ = select.select(read_fds, [], [], select_timeout)
@@ -278,6 +287,8 @@ while True:
                 if pending_prompt is not None:
                     pending_output_seen = True
                     last_pending_output = time.time()
+                    if last_pending_output - pending_started >= GATE_OUTPUT_GRACE:
+                        pending_real_output_at = last_pending_output
             else:
                 write_terminal(data[:marker_offset])
                 prompt_data = data[marker_offset:]
@@ -293,6 +304,7 @@ while True:
                     pending_pre_output = command_output_seen
                     pending_had_processes = bool(new_processes)
                     last_pending_output = pending_started
+                    pending_real_output_at = 0.0
                     set_input_lock(True)
                 else:
                     write_terminal(prompt_data)

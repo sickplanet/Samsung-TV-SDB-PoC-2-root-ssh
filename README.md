@@ -35,7 +35,7 @@ The current working installation was recorded on:
 
 | Component | Observed value |
 |---|---|
-| Project/model family | `T-HKMDEUC` / Hawk-M UHD |
+| Project/model family | `T-HKMDEUC` / Hawk-M UHD UE40JU7000 / 1580 |
 | SoC | Samsung SDP1406, ARMv7l |
 | Kernel | Linux `3.10.30` |
 | OS | Tizen, live `/etc/os-release` reports `2.2.0` |
@@ -196,18 +196,25 @@ prompt first and let the late output land over it.
 
 To avoid this, the PTY shim holds the next prompt while such a process is still
 running on the terminal and releases it shortly after the process exits and its
-output stops. While held, you see an empty line with a blinking cursor.
+output stops. While held, you see an empty line with a blinking cursor. A silent
+startup phase (like the 15 seconds above) does not release the prompt early.
 
+- **Output quiet release:** once the process has printed something during the
+  hold, the prompt returns after 3 s without further output, even if the
+  process is still running. Each new output line restarts the 3 s timer.
 - **Keypress release:** press any key and the prompt returns within about
   0.1 s. The text you typed is kept and runs once the prompt appears.
 - **Ctrl-C:** cancels the hold.
 - **30 s limit:** the hold ends after 30 s even if the process is still
-  running. Commands that leave a long-lived process behind (for example `scim -d`,
-  `sleep 100 &`, or a successfully started X server) therefore hold the prompt
-  for up to 30 s unless you press a key.
+  running and silent. Commands that leave a long-lived silent process behind
+  (for example `scim -d`, `sleep 100 &`, or a successfully started X server)
+  therefore hold the prompt for up to 30 s unless you press a key.
 - **Late output at an idle prompt:** if background output arrives after the
   prompt is shown, the prompt is redrawn once the output has been quiet for
   0.4 s, unless you have started typing.
+- **`exit` closes the session immediately:** leftover child processes can keep
+  the terminal open after the shell has exited. The PTY shim polls for the
+  shell's exit, so a single `exit` ends the session within about a second.
 
 Redirect output (`startx >/tmp/x.log 2>&1`) to avoid late output entirely.
 

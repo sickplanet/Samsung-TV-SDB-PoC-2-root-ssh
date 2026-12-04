@@ -94,6 +94,13 @@ pending_had_processes = False
 last_pending_output = 0.0
 command_output_seen = False
 unlock_at = 0.0
+pending_input_buffer = []
+IMPATIENT_RELEASE_DELAY = 0.1
+GATE_HARD_CAP = 30.0
+GATE_NO_ACTIVITY_CAP = 2.0
+LATE_OUTPUT_QUIET = 0.4
+late_output_at = 0.0
+typed_since_prompt = False
 
 
 def write_terminal(data):
@@ -158,6 +165,12 @@ while True:
         pending_had_processes = False
         command_active = False
         unlock_at = 0.0
+        typed_since_prompt = False
+        late_output_at = 0.0
+        if pending_input_buffer:
+            for buffered_chunk in pending_input_buffer:
+                os.write(master, buffered_chunk)
+            pending_input_buffer = []
 
     if pending_prompt is not None and not unlock_at:
         current_processes = terminal_processes()
@@ -167,34 +180,43 @@ while True:
         active_pending = pending_processes & current_processes
         now = time.time()
         external_pending = pending_prompt.startswith(EXTERNAL_PROMPT_MARKER)
+        # A still-running process always keeps the prompt held (silent
+        # startup phases must not look like completion); only the hard cap,
+        # a keystroke or Ctrl-C overrides that.
         if external_pending:
             release_pending = (
-                (pending_pre_output and not active_pending and
-                 now - pending_started >= 0.5) or
-                (pending_had_processes and not active_pending and
-                 now - pending_started >= 0.5) or
-                (pending_output_seen and
+                (not active_pending and
+                 (pending_pre_output or pending_had_processes) and
+                 now - pending_started >= 0.5 and
+                 now - last_pending_output >= 0.3) or
+                (not pending_had_processes and pending_output_seen and
                  now - last_pending_output >= 0.5) or
                 (not pending_had_processes and
                  not pending_pre_output and
-                 now - pending_started >= 10.0) or
-                now - pending_started >= 60.0
+                 now - pending_started >= GATE_NO_ACTIVITY_CAP) or
+                now - pending_started >= GATE_HARD_CAP
             )
         else:
             release_pending = (
                 (not active_pending and now - pending_started >= 0.1) or
-                (pending_output_seen and
-                 now - last_pending_output >= 0.5) or
-                now - pending_started >= 60.0
+                now - pending_started >= GATE_HARD_CAP
             )
         if release_pending:
             unlock_at = time.time() + 0.5
+
+    # Output from background jobs can land after the prompt was drawn. Once it
+    # goes quiet, redraw the prompt (an empty Enter) unless the user is typing.
+    if (late_output_at and time.time() - late_output_at >= LATE_OUTPUT_QUIET):
+        late_output_at = 0.0
+        if (not command_active and pending_prompt is None and
+                not typed_since_prompt):
+            os.write(master, "\r")
 
     read_fds = [master]
     if stdin_open:
         read_fds.append(stdin_fd)
     select_timeout = 0.25 if pending_prompt is not None else (
-        0.1 if unlock_at else None
+        0.1 if unlock_at or late_output_at else None
     )
     try:
         readable, _, _ = select.select(read_fds, [], [], select_timeout)
@@ -210,11 +232,19 @@ while True:
                 if data == "\003":
                     pending_prompt = None
                     pending_processes = set()
+                    pending_input_buffer = []
                     set_input_lock(False)
                     unlock_at = 0.0
                     os.write(master, data)
+                else:
+                    pending_input_buffer.append(data)
+                    impatient_at = time.time() + IMPATIENT_RELEASE_DELAY
+                    if not unlock_at or impatient_at < unlock_at:
+                        unlock_at = impatient_at
                 continue
             os.write(master, data)
+            typed_since_prompt = True
+            late_output_at = 0.0
             if "\r" in data or "\n" in data:
                 command_active = True
                 command_output_seen = False
@@ -243,6 +273,8 @@ while True:
                 write_terminal(data)
                 if command_active:
                     command_output_seen = True
+                elif pending_prompt is None and not typed_since_prompt:
+                    late_output_at = time.time()
                 if pending_prompt is not None:
                     pending_output_seen = True
                     last_pending_output = time.time()
@@ -264,6 +296,8 @@ while True:
                     set_input_lock(True)
                 else:
                     write_terminal(prompt_data)
+                    typed_since_prompt = False
+                    late_output_at = 0.0
                     baseline_processes = current_processes
                     command_active = False
                     command_output_seen = False

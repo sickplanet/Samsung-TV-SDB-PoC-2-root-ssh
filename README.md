@@ -187,6 +187,30 @@ The legacy options are required because the installed Node/OpenSSL generation
 cannot advertise modern RSA/SHA-2 signatures or newer key exchange algorithms.
 The installer prints the exact command for your state directory.
 
+### Prompt behavior after commands that leave processes running
+
+Some commands return immediately but leave processes running on the terminal
+and print later. `startx` is an example: it runs `xinit … &` and exits, then the
+X/ISM/panel output arrives about 15 seconds later. A normal shell would draw the
+prompt first and let the late output land over it.
+
+To avoid this, the PTY shim holds the next prompt while such a process is still
+running on the terminal and releases it shortly after the process exits and its
+output stops. While held, you see an empty line with a blinking cursor.
+
+- **Keypress release:** press any key and the prompt returns within about
+  0.1 s. The text you typed is kept and runs once the prompt appears.
+- **Ctrl-C:** cancels the hold.
+- **30 s limit:** the hold ends after 30 s even if the process is still
+  running. Commands that leave a long-lived process behind (for example `scim -d`,
+  `sleep 100 &`, or a successfully started X server) therefore hold the prompt
+  for up to 30 s unless you press a key.
+- **Late output at an idle prompt:** if background output arrives after the
+  prompt is shown, the prompt is redrawn once the output has been quiet for
+  0.4 s, unless you have started typing.
+
+Redirect output (`startx >/tmp/x.log 2>&1`) to avoid late output entirely.
+
 ## Network security
 
 The server drops a TCP peer before SSH parsing unless its IPv4 source is:

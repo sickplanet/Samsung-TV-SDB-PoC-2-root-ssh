@@ -15,6 +15,16 @@ connection. The source repository is an independent implementation and
 packaging of that documented flow; it does not claim ownership of FcoMGX's
 research, Samsung code, SamyGO content, or forum attachments.
 
+The underlying SDB command-injection vulnerability class in Tizen OS through
+version 9.0 (SVE-2025-50109) was independently identified and formally
+disclosed by Bishop Fox:
+
+  https://bishopfox.com/blog/samsung-tizen-os-version-through-9-0
+
+Credited researchers: Thomas Wilson, Senior Consultant, Bishop Fox, and Ben
+Lincoln, Principal Consultant, Bishop Fox. This repository does not claim
+ownership of their research or advisory content.
+
 No upstream license for the forum attachment was located. Redistribution or use
 of copied portions of that attachment may require separate permission from its
 author. The MIT license in this repository applies to newly authored installer,

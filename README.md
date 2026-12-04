@@ -69,8 +69,17 @@ connection. The installer in this repository is a clean, independently
 structured implementation of that documented PoC flow and additionally deploys
 the persistent SSH service.
 
-This project is not affiliated with Samsung, Tizen, SamyGO, or FcoMGX. Samsung,
-SamyGO, Tizen, and related names remain trademarks of their respective owners.
+The underlying SDB command-injection vulnerability class (Tizen OS through
+9.0, tracked as SVE-2025-50109) was independently identified and formally
+disclosed by Bishop Fox:
+
+- [Bishop Fox advisory — Samsung Tizen OS | Version Through 9.0](https://bishopfox.com/blog/samsung-tizen-os-version-through-9-0)
+- Credited researchers: Thomas Wilson, Senior Consultant, Bishop Fox, and Ben
+  Lincoln, Principal Consultant, Bishop Fox.
+
+This project is not affiliated with Samsung, Tizen, SamyGO, FcoMGX, or Bishop
+Fox. Samsung, SamyGO, Tizen, and related names remain trademarks of their
+respective owners.
 
 ## Prerequisites
 

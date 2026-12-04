@@ -1,0 +1,21 @@
+# Per-PC/TV state and generated credentials
+.state/
+.install-state/
+*.pem
+*.key
+control.token
+known_hosts
+
+# Installer/output scratch
+*.tar.gz
+*.zip
+*.log
+.tmp/
+tmp/
+
+# Python/editor noise
+__pycache__/
+*.pyc
+.DS_Store
+.idea/
+.vscode/

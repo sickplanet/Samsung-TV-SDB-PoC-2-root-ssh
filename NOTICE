@@ -1,0 +1,37 @@
+Samsung TV SDB PoC 2 — Persistent Root SSH
+=========================================
+
+The UID 0 research technique originates with FcoMGX's SamyGO post:
+
+  https://forum.samygo.tv/viewtopic.php?t=14664&sid=bebd33876d1ad4796a023a366e85cabe
+
+The original post is titled:
+
+  "[ROOT][PoC] Introducing SDB Root for Samsung Smart TV J Series (FW 1570.0)"
+
+FcoMGX's original concept and report involved a crafted symlink ZIP, `un_zip`,
+`vd_appinstall`, and root command execution through an already-authorized SDB
+connection. The source repository is an independent implementation and
+packaging of that documented flow; it does not claim ownership of FcoMGX's
+research, Samsung code, SamyGO content, or forum attachments.
+
+No upstream license for the forum attachment was located. Redistribution or use
+of copied portions of that attachment may require separate permission from its
+author. The MIT license in this repository applies to newly authored installer,
+SSH service, documentation, and test files here, not to third-party research,
+firmware, the Tizen SDK, or vendored dependencies.
+
+Vendored dependencies retain their own licenses:
+
+  - ssh2 0.5.5
+  - ssh2-streams 0.1.18
+  - asn1 0.2.3
+  - semver 5.1.0
+  - streamsearch 0.1.2
+
+See the LICENSE file in each corresponding node_modules subdirectory.
+
+Samsung, Tizen, SamyGO, and other names are trademarks of their respective
+owners. This project is not endorsed by, sponsored by, or affiliated with those
+organizations.
+
